@@ -1,1 +1,95 @@
-# ccurssi
+# WineD3D baseline
+
+Build unpatched **WineD3D for Windows** from Wine **12.0-rc3**, the newest
+archive listed in [WineHQ's 12.0 source directory](https://dl.winehq.org/wine/source/12.0/)
+when this recipe was created. This is a D3D/DirectDraw graphics-wrapper baseline,
+not a full Wine installation, a D3D12 implementation, or a Metal renderer.
+
+## Build on Apple-silicon macOS
+
+Requires Xcode Command Line Tools, Homebrew, and Python 3.9 or newer:
+
+```sh
+brew install mingw-w64 bison
+bash scripts/build-wined3d.sh
+python3 scripts/verify_wined3d.py
+python3 -m unittest discover -s tests -v
+```
+
+By default, sources, intermediate objects and output go under `~/wine-dirs`,
+outside this repository. The existing `wine-source` Git clone is untouched.
+Override the location with `WINE_BUILD_ROOT`; use `JOBS` to change the default
+two compiler jobs. `ARCHS=win32` or `ARCHS=win64` builds only that architecture.
+Pass the same root and architecture to the verifier, for example:
+
+```sh
+WINE_BUILD_ROOT="$HOME/wine-dirs" ARCHS=win64 JOBS=2 bash scripts/build-wined3d.sh
+python3 scripts/verify_wined3d.py --root "$HOME/wine-dirs" --arch win64
+```
+
+The recipe checks the source archive against WineHQ's published SHA-512 digest,
+builds the native Wine tools, then cross-compiles only the selected graphics
+DLLs and their build dependencies. It does not install Wine or change a prefix.
+It verifies the digest, not the OpenPGP signature.
+
+Outputs:
+
+- `~/wine-dirs/wined3d-12.0-rc3-win32/`: 10 DLLs, including D3D8.
+- `~/wine-dirs/wined3d-12.0-rc3-win64/`: 9 DLLs. Upstream restricts D3D8 to i386.
+- Each directory includes `README.txt`, `COPYING.LIB`, `TOOLCHAIN.txt` and
+  `SHA256SUMS`.
+
+Both sets include `d3dcompiler_39.dll`, required by the D3D10 wrapper. Windows
+system libraries, including the Universal C Runtime, remain prerequisites.
+Use DLLs matching the **application's** architecture, not just Windows'
+architecture. Keep them app-local; do not overwrite Windows system DLLs.
+
+The standalone Windows flags must be passed through **CROSSCFLAGS** as well as
+CFLAGS with this Wine version. Otherwise the PE compilation can silently omit
+`USE_WIN32_OPENGL` and `USE_WIN32_VULKAN`. Native tools use Apple's compiler;
+Windows DLLs use MinGW. No Wine source patches or staging patches are applied.
+
+## What validation proves
+
+The verifier checks the exact DLL set, PE architecture and DLL headers, key
+exports, SHA-256 manifests, and static dependencies. It rejects direct
+Wine-only imports and unbundled non-system DLLs. Unit tests cover rejection
+of incomplete, corrupted and incorrectly targeted artifacts.
+
+These are **static checks**, not Windows/game runtime tests. Dynamic loading,
+driver behavior, rendering correctness, performance and game compatibility
+still need runtime testing. This baseline does not claim compatibility with
+Florida Driving Sim's native ARM64 renderer.
+
+## Step two: Florida Driving Sim logs
+
+Project: [RobinWithoutBatman/florida-driving-sim](https://codeberg.org/RobinWithoutBatman/florida-driving-sim).
+The screenshot showed v0.10.7; keep its version alongside any captured logs.
+
+On the Mac that ran the app, use Finder → Go → Go to Folder:
+
+```text
+~/Library/Logs/florida-driving-sim/
+```
+
+Collect `latest.jsonl`, `latest.stderr.log`, and `launcher.jsonl` immediately
+after the affected run. The two `latest` entries point to per-run files and
+change on subsequent launches. To preserve an older run, select its matching
+`run-*.jsonl` and `run-*.stderr.log` pair instead. Raw logs can contain local paths;
+review them before sharing and do not commit them here.
+
+The v0.10.7 **Send report** action builds a sanitized ZIP in a temporary directory
+and submits it to the project's issue relay; it is not a local-only export.
+The error fallback **Save logs & open Codeberg instead** saves to Downloads
+(or `~/Library/Logs/florida-driving-sim/reports/`) and opens the issue form.
+Neither action is necessary to collect the existing local files.
+
+Source references for this behavior:
+
+- [RuntimePaths.swift, v0.10.7](https://codeberg.org/RobinWithoutBatman/florida-driving-sim/src/tag/v0.10.7/apps/launcher/Sources/LauncherCore/RuntimePaths.swift)
+- [RuntimeController+Launch.swift, v0.10.7](https://codeberg.org/RobinWithoutBatman/florida-driving-sim/src/tag/v0.10.7/apps/launcher/Sources/LauncherCore/RuntimeController%2BLaunch.swift)
+- [ReportIssueDialogView.swift, v0.10.7](https://codeberg.org/RobinWithoutBatman/florida-driving-sim/src/tag/v0.10.7/apps/launcher/Sources/FloridaDrivingSimLauncher/ReportIssueDialogView.swift)
+
+The native ARM64 route requires macOS 27+ and the Apple CrossArchitecture
+components. Logs and a compatible runtime host are needed before choosing and
+verifying a targeted change; replacing x86/x64 WineD3D DLLs is not itself that fix.
