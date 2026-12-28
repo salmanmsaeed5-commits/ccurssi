@@ -126,12 +126,21 @@ The uploaded sample did **not** match that release:
 
 Both uploaded DLLs and the official 214 DLLs are unsigned x86-64 PE32+ files
 exporting `larp_mod_main`. The client also imports Windows `d3d12.dll`
-(`D3D12CreateDevice`, `D3D12SerializeRootSignature`) and `dxgi.dll`. The host
-imports `dxgi.dll!CreateDXGIFactory2`. Florida Driving Sim v1.1.0 loads
-FasterMP as `FDS_MODS=FasterMP` from `mods/FasterMP/`, initializes `sixm.dll`
-through Mod API v4 on game build `1.0.2.1`, and skips `sixm_host.dll` when
-those script hooks are present. The game itself renders through FDS Metal or
-D3DMetal, not through the WineD3D Windows baseline in this repository.
+(`D3D12CreateDevice`, `D3D12SerializeRootSignature`) and `dxgi.dll`, embeds
+`sixm-nui-host.exe`, and looks for Microsoft WebView2. The host imports
+`dxgi.dll!CreateDXGIFactory2`. Wine 12.0-rc3 implements Windows `d3d12.dll`
+through vkd3d, not through WineD3D. WineD3D covers Direct3D 1–11 only.
+
+Florida Driving Sim v1.1.0 loads FasterMP as `FDS_MODS=FasterMP` from
+`mods/FasterMP/`, initializes `sixm.dll` through Mod API v4 on game build
+`1.0.2.1`, and skips `sixm_host.dll` when those script hooks are present.
+On the Direct Metal path it seeds `no-egui.txt`, `no-nui-browser.txt` and
+`no-nui-console.txt`, then intercepts `sixm-nui-host.exe` so server pages
+render in FDS's `WKWebView` stage. The game itself renders through FDS Metal
+or D3DMetal, not through the WineD3D Windows baseline in this repository.
+FDS sets `SIXM_TITLE_BASE` for FasterMP; it does not set `LARP_MODS` or
+`SIXM_RUNNER`. The client strings name runners `larp`, `vodka`, `minix`,
+`sdarner`, `jaxere` and `victory`.
 
 A current official FasterMP package is the first specific fix. A tailored
 WineD3D rebuild is not justified by these files. Runtime confirmation still
