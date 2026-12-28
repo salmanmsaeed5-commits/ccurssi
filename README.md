@@ -143,6 +143,50 @@ FDS sets `SIXM_TITLE_BASE` for FasterMP; it does not set `LARP_MODS` or
 `sdarner`, `jaxere` and `victory`.
 
 A current official FasterMP package is the first specific fix. A tailored
-WineD3D rebuild is not justified by these files. Runtime confirmation still
-needs the installed hashes, `.fds-version.json`, and `sixm-host.log` or the
-latest `online-*.jsonl` from the Mac that ran the game.
+WineD3D rebuild is not justified by these files.
+
+### What in the DLLs interferes, and how to fix it
+
+These are Windows loader facts from the PE import tables and from
+`LoadLibrary` on this Apple-silicon Mac. Loading the DLLs does not need the
+internet. After `sixm.dll` is running, F8 opens the FasterMP server browser
+and F9 opens the `sixm console`.
+
+`sixm.dll` statically imports `d3d12.dll` and `bcryptprimitives.dll`.
+`sixm_host.dll` statically imports `bcryptprimitives.dll` and
+`dxgi.dll!CreateDXGIFactory2`. Both files are x86-64 PE32+ DLLs.
+
+On Florida Driving Sim's bundled Wine 11 (`wine-cx`):
+
+- `d3d12.dll`, `dxgi.dll` and `bcryptprimitives.dll` are present.
+- Official build 214 and the uploaded pair both load. `larp_mod_main` resolves
+  on both `sixm.dll` files. The host also exports `sixm_host_abi_version`,
+  `sixm_host_api_size` and `SIXM_HELPER_VERSION`.
+- FDS then skips `sixm_host.dll` when Mod API v4 script hooks exist, because
+  the host is the standalone DXGI/Larp bridge.
+
+On WineHQ Staging 5.7 (`wine-5.7 (Staging)`), both pairs fail `LoadLibrary`
+with Windows error 126:
+
+- `sixm_host.dll`: `Library bcryptprimitives.dll ... not found`
+- `sixm.dll`: `Library d3d12.dll ... not found` and
+  `Library bcryptprimitives.dll ... not found`
+- Staging 5.7 does provide `dxgi.dll!CreateDXGIFactory2` and
+  `wined3d.dll!wined3d_create`. WineD3D covers Direct3D 1–11, so it cannot
+  satisfy the client's `d3d12.dll` import.
+
+Fix, in order:
+
+1. Run FasterMP on Florida Driving Sim's Wine 11 / Metal path, which already
+   ships `d3d12.dll` and `bcryptprimitives.dll`.
+2. Keep one matching FasterMP pair in `mods/FasterMP/`. Prefer the current
+   official hashes above.
+3. Use F8 for the server browser. A filled list means the DLL is loaded and
+   the directory lookup succeeded.
+4. Leave WineD3D and WineHQ Staging 5.7 out of this FasterMP path. Staging 5.7
+   is missing the Windows DLLs these files import.
+
+LoadLibrary success is the loader check. In-game F8 with a populated server
+list is the runtime check on the Mac that is playing. Installed hashes,
+`.fds-version.json`, and `sixm-host.log` or the latest `online-*.jsonl` still
+confirm which pair that Mac actually loaded.
