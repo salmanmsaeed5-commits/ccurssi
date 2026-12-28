@@ -190,3 +190,23 @@ LoadLibrary success is the loader check. In-game F8 with a populated server
 list is the runtime check on the Mac that is playing. Installed hashes,
 `.fds-version.json`, and `sixm-host.log` or the latest `online-*.jsonl` still
 confirm which pair that Mac actually loaded.
+
+### Wine for the inject/load part
+
+Schnallbox SixM is a native Mac server list. It does not inject `sixm.dll`.
+The Wine side of that split has to supply the imports above and then load
+both DLLs.
+
+On 29 Dec 2026 AEDT a dedicated prefix using Florida Driving Sim `wine-11.0`
+did that:
+
+```sh
+sh scripts/probe-sixm-wine.sh
+```
+
+The probe resolved `d3d12.dll!D3D12CreateDevice`,
+`d3d12.dll!D3D12SerializeRootSignature`, `dxgi.dll!CreateDXGIFactory2` and
+`bcryptprimitives.dll`, then loaded official `sixm_host.dll` and `sixm.dll`
+with `larp_mod_main`. WineHQ Staging 5.7 still fails the same probe because
+`d3d12.dll` and `bcryptprimitives.dll` are absent. This checks the loader.
+It does not start GTA or join a server.
