@@ -93,3 +93,47 @@ Source references for this behavior:
 The native ARM64 route requires macOS 27+ and the Apple CrossArchitecture
 components. Logs and a compatible runtime host are needed before choosing and
 verifying a targeted change; replacing x86/x64 WineD3D DLLs is not itself that fix.
+
+## Step two: FasterMP client package
+
+The specific Windows files supplied for this step are a FasterMP manual-install
+set: `sixm_host.dll`, `sixm.dll`, `host-source.json`, `README.txt`, `LICENSE.txt`
+and `RNNOISE-LICENSE.txt`. Those files are GPL FasterMP client/host DLLs for
+Larp-derived loaders. They are not WineD3D, and they are not a GTA title.
+
+Check a local copy without loading it:
+
+```sh
+python3 scripts/check_fastermp.py /path/to/fastermp-folder --fetch-official
+python3 -m unittest discover -s tests -v
+```
+
+`--fetch-official` downloads the current
+[fastermp.app SHA256SUMS](https://fastermp.app/downloads/SHA256SUMS.txt) and
+[update.json](https://fastermp.app/downloads/update.json), then requires both
+DLLs to match that release.
+
+On 29 Dec 2026 AEDT the official client was **build 214**:
+
+- `sixm.dll` `c10d36f76b7bd0e8ff12d1824d28e95e455a114b80836b188f3ba3ffaba64061`
+- `sixm_host.dll` `e0425a709b9c8a524e3d43d4de42dd99fd14444c03f85a271afe26273ae18d41`
+
+The uploaded sample did **not** match that release:
+
+- uploaded `sixm.dll` `82a0d43510fd3bec581f8f49dfc7de3179eb11090a500ebb880fbcd4950516c3`
+- uploaded `sixm_host.dll` `e24e3fc7bf353195d1ca037fc806887f07387b90db08beb0b78e3434d37bce11`
+- uploaded `host-source.json` still pins GitHub `p11.202`
+
+Both uploaded DLLs and the official 214 DLLs are unsigned x86-64 PE32+ files
+exporting `larp_mod_main`. The client also imports Windows `d3d12.dll`
+(`D3D12CreateDevice`, `D3D12SerializeRootSignature`) and `dxgi.dll`. The host
+imports `dxgi.dll!CreateDXGIFactory2`. Florida Driving Sim v1.1.0 loads
+FasterMP as `FDS_MODS=FasterMP` from `mods/FasterMP/`, initializes `sixm.dll`
+through Mod API v4 on game build `1.0.2.1`, and skips `sixm_host.dll` when
+those script hooks are present. The game itself renders through FDS Metal or
+D3DMetal, not through the WineD3D Windows baseline in this repository.
+
+A current official FasterMP package is the first specific fix. A tailored
+WineD3D rebuild is not justified by these files. Runtime confirmation still
+needs the installed hashes, `.fds-version.json`, and `sixm-host.log` or the
+latest `online-*.jsonl` from the Mac that ran the game.
